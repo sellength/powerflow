@@ -7,14 +7,21 @@ import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import autoprefixer from 'autoprefixer'
 import { format } from 'date-fns'
-import tailwind from 'tailwindcss'
+import tailwind from '@tailwindcss/postcss'
 import autoImport from 'unplugin-auto-import/vite'
 import components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
 
 const host = process.env.TAURI_DEV_HOST
 
-const commitHash = execSync('git rev-parse HEAD').toString().trim()
+process.env.BROWSERSLIST_IGNORE_OLD_DATA ??= '1'
+
+let commitHash = 'unknown'
+try {
+  commitHash = execSync('git rev-parse HEAD').toString().trim()
+} catch (e) {
+  // Not a git repository, fallback to 'unknown'
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(async mode => ({

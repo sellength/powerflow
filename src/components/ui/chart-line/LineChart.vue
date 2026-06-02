@@ -1,6 +1,5 @@
 <script setup lang="ts" generic="T extends Record<string, any>">
-import type { BaseChartProps } from '.'
-import { ChartCrosshair, ChartLegend, defaultColors } from '@/components/ui/chart'
+import { type BaseChartProps, ChartCrosshair, ChartLegend, defaultColors } from '@/components/ui/chart'
 import { cn } from '@/lib/utils'
 import { type BulletLegendItemInterface, CurveType } from '@unovis/ts'
 import { Axis, Line } from '@unovis/ts'
@@ -68,6 +67,7 @@ function handleLegendItemClick(d: BulletLegendItemInterface, i: number) {
           :y="(d: Data) => d[category]"
           :curve-type="curveType"
           :color="colors[i]"
+          :duration="duration"
           :attributes="{
             [Line.selectors.line]: {
               opacity: legendItems.find(item => item.name === category)?.inactive ? filterOpacity : 1,

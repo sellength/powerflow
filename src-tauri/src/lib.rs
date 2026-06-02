@@ -11,6 +11,7 @@ use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameVibrantDark,
     NSAppearanceNameVibrantLight, NSWindow,
 };
+use process_energy::ProcessEnergySnapshot;
 #[cfg(debug_assertions)]
 use specta_typescript::{BigIntExportBehavior, Typescript};
 use sqlx::{Pool, Sqlite};
@@ -27,6 +28,7 @@ mod ext;
 mod history;
 mod local;
 mod menu;
+mod process_energy;
 mod tray_icon;
 mod util;
 
@@ -120,6 +122,12 @@ async fn get_all_charging_history(
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+#[specta::specta]
+async fn get_top_energy_consumers() -> ProcessEnergySnapshot {
+    process_energy::get_top_energy_consumers(10)
+}
+
 pub fn create_specta() -> tauri_specta::Builder {
     let builder = tauri_specta::Builder::<tauri::Wry>::new()
         .commands(collect_commands![
@@ -131,7 +139,8 @@ pub fn create_specta() -> tauri_specta::Builder {
             switch_theme,
             get_detail_by_id,
             get_all_charging_history,
-            delete_history_by_id
+            delete_history_by_id,
+            get_top_energy_consumers
         ])
         .events(collect_events![
             DeviceEvent,

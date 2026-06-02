@@ -28,6 +28,7 @@ import { Skeleton } from './components/ui/skeleton'
 import { usePreference } from './stores/preference'
 
 const commitHash = __COMMIT_HASH__
+const buildDate = __BUILD_DATE__
 
 useSetup()
 
@@ -292,14 +293,26 @@ function SettingsSection(props: SettingsSectionProps) {
           {{ $t('settings.build') }}
         </div>
         <div class="text-sm flex items-center">
-          {{ commitHash.slice(0, 7) }}
-          <a
-            class="ml-2 mr-1 text-xs text-muted-foreground underline flex items-center gap-1 cursor-pointer"
-            @click="open(`https://github.com/lzt1008/powerflow/commit/${commitHash}`)"
-          >
-            View on GitHub
-            <ExternalLink class="size-3 text-muted-foreground" />
-          </a>
+          <template v-if="commitHash === 'unknown'">
+            本地构建 ({{ buildDate }})
+            <a
+              class="ml-2 mr-1 text-xs text-muted-foreground underline flex items-center gap-1 cursor-pointer"
+              @click="open('https://github.com/lzt1008/powerflow')"
+            >
+              View on GitHub
+              <ExternalLink class="size-3 text-muted-foreground" />
+            </a>
+          </template>
+          <template v-else>
+            {{ commitHash.slice(0, 7) }}
+            <a
+              class="ml-2 mr-1 text-xs text-muted-foreground underline flex items-center gap-1 cursor-pointer"
+              @click="open(`https://github.com/lzt1008/powerflow/commit/${commitHash}`)"
+            >
+              View on GitHub
+              <ExternalLink class="size-3 text-muted-foreground" />
+            </a>
+          </template>
         </div>
       </div>
       <div>
@@ -314,8 +327,24 @@ function SettingsSection(props: SettingsSectionProps) {
         <div class="text-sm font-medium text-muted-foreground">
           {{ $t('settings.author') }}
         </div>
-        <div class="text-sm">
-          Samuel Lyon
+        <div class="text-sm space-y-1">
+          <a
+            class="inline-flex items-center gap-1 underline cursor-pointer"
+            @click="open('https://github.com/sellength')"
+          >
+            sellength
+            <ExternalLink class="size-3 text-muted-foreground" />
+          </a>
+          <div class="text-xs text-muted-foreground">
+            Maintainer & redesign
+          </div>
+          <a
+            class="inline-flex items-center gap-1 text-xs text-muted-foreground underline cursor-pointer"
+            @click="open('https://github.com/lzt1008/powerflow')"
+          >
+            Based on Powerflow by lzt1008
+            <ExternalLink class="size-3 text-muted-foreground" />
+          </a>
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ use core_foundation::{
 };
 use derive_more::Add;
 use io_kit_sys::{
-    ret::kIOReturnSuccess, IOMasterPort, IORegistryEntryCreateCFProperties,
+    ret::kIOReturnSuccess, IOMasterPort, IOObjectRelease, IORegistryEntryCreateCFProperties,
     IOServiceGetMatchingService, IOServiceMatching,
 };
 use ratatui::widgets::SparklineBar;
@@ -22,6 +22,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     de::{repr, IORegistry},
     ffi::{smc::SMCPowerData, InterfaceType},
+    health::BatteryHealthInterpreter,
+    model::BatteryHealthSnapshot,
+    power::{adapter_efficiency_loss_watts_for_compat, battery_flow_watts_for_compat},
     util::{dict_into, skip_until},
 };
 
@@ -33,6 +36,8 @@ pub mod remote;
 pub struct NormalizedResource {
     pub is_local: bool,
     pub is_charging: bool,
+    #[serde(default)]
+    pub external_connected: bool,
     pub time_remain: Duration,
     pub last_update: i64,
     pub adapter_name: Option<String>,
@@ -41,6 +46,8 @@ pub struct NormalizedResource {
     pub max_capacity: i32,
     #[serde(default)]
     pub design_capacity: i32,
+    #[serde(default)]
+    pub battery_health: BatteryHealthSnapshot,
     #[serde(flatten)]
     pub data: NormalizedData,
 }
@@ -65,6 +72,7 @@ pub struct NormalizedData {
     pub adapter_watts: f32,
     pub adapter_voltage: f32,
     pub adapter_amperage: f32,
+    pub battery_voltage: f32,
 }
 
 impl NormalizedData {
@@ -85,6 +93,7 @@ impl NormalizedData {
             adapter_watts: self.adapter_watts.max(other.adapter_watts),
             adapter_voltage: self.adapter_voltage.max(other.adapter_voltage),
             adapter_amperage: self.adapter_amperage.max(other.adapter_amperage),
+            battery_voltage: self.battery_voltage.max(other.battery_voltage),
         }
     }
 }
@@ -107,6 +116,7 @@ impl Div<f32> for NormalizedData {
             adapter_watts: self.adapter_watts / rhs,
             adapter_voltage: self.adapter_voltage / rhs,
             adapter_amperage: self.adapter_amperage / rhs,
+            battery_voltage: self.battery_voltage / rhs,
         }
     }
 }
@@ -123,12 +133,14 @@ impl From<&IORegistry> for NormalizedResource {
     fn from(io: &IORegistry) -> Self {
         let (system_in, system_load, battery_power, adapter_power, efficiency_loss) =
             if let Some(d) = io.ptd() {
+                let efficiency_loss =
+                    adapter_efficiency_loss_watts_for_compat(Some(d.adapter_efficiency_loss));
                 (
                     d.system_power_in as f32 / 1000.,
                     d.system_load as f32 / 1000.,
                     d.battery_power as f32 / 1000.,
-                    (d.system_power_in + d.adapter_efficiency_loss) as f32 / 1000.,
-                    d.adapter_efficiency_loss as f32 / 1000.,
+                    d.system_power_in as f32 / 1000. + efficiency_loss,
+                    efficiency_loss,
                 )
             } else {
                 Default::default()
@@ -137,6 +149,7 @@ impl From<&IORegistry> for NormalizedResource {
         Self {
             is_local: false,
             is_charging: io.is_charging,
+            external_connected: io.external_connected,
             time_remain: Duration::from_secs(io.time_remaining as u64 * 60),
             last_update: io.update_time,
             adapter_name: io
@@ -147,6 +160,11 @@ impl From<&IORegistry> for NormalizedResource {
             cycle_count: io.cycle_count,
             max_capacity: io.apple_raw_max_capacity,
             design_capacity: io.design_capacity,
+            battery_health: BatteryHealthInterpreter::interpret(
+                Some(io.apple_raw_max_capacity),
+                Some(io.design_capacity),
+                None,
+            ),
             current_capacity: io.apple_raw_current_capacity,
             data: NormalizedData {
                 system_in,
@@ -166,6 +184,7 @@ impl From<&IORegistry> for NormalizedResource {
                 adapter_voltage: io.adapter_details.adapter_voltage.unwrap_or_default() as f32
                     / 1000.,
                 adapter_amperage: io.adapter_details.current.unwrap_or_default() as f32 / 1000.,
+                battery_voltage: battery_voltage_volts(io),
             },
         }
     }
@@ -177,6 +196,7 @@ impl From<(&IORegistry, &SMCPowerData)> for NormalizedResource {
             is_local: true,
             last_update: io.update_time,
             is_charging: smc.is_charging(),
+            external_connected: io.external_connected,
             time_remain: Duration::from_secs_f32(
                 60.0 * if smc.is_charging() {
                     smc.time_to_full
@@ -192,14 +212,23 @@ impl From<(&IORegistry, &SMCPowerData)> for NormalizedResource {
             cycle_count: io.cycle_count,
             max_capacity: io.apple_raw_max_capacity,
             design_capacity: io.design_capacity,
+            battery_health: BatteryHealthInterpreter::interpret(
+                Some(io.apple_raw_max_capacity),
+                Some(io.design_capacity),
+                None,
+            ),
             current_capacity: io.apple_raw_current_capacity,
             data: NormalizedData {
                 system_in: smc.delivery_rate,
                 system_load: smc.system_total,
-                battery_power: smc.battery_rate.max(smc.delivery_rate - smc.system_total),
-                efficiency_loss: io
-                    .ptd()
-                    .map_or(0.0, |d| d.adapter_efficiency_loss as f32 / 1000.),
+                battery_power: battery_flow_watts_for_compat(
+                    Some(smc.battery_rate),
+                    smc.delivery_rate,
+                    smc.system_total,
+                ),
+                efficiency_loss: adapter_efficiency_loss_watts_for_compat(
+                    io.ptd().map(|d| d.adapter_efficiency_loss),
+                ),
                 brightness_power: smc.brightness,
                 heatpipe_power: smc.heatpipe,
                 battery_level: io.current_capacity,
@@ -208,16 +237,22 @@ impl From<(&IORegistry, &SMCPowerData)> for NormalizedResource {
                     * 100.,
                 temperature: smc.temperature,
                 adapter_power: smc.delivery_rate
-                    + io.ptd()
-                        .map_or(0.0, |d| d.adapter_efficiency_loss as f32 / 1000.),
+                    + adapter_efficiency_loss_watts_for_compat(
+                        io.ptd().map(|d| d.adapter_efficiency_loss),
+                    ),
 
                 adapter_watts: io.adapter_details.watts.unwrap_or_default() as f32,
                 adapter_voltage: io.adapter_details.adapter_voltage.unwrap_or_default() as f32
                     / 1000.,
                 adapter_amperage: io.adapter_details.current.unwrap_or_default() as f32 / 1000.,
+                battery_voltage: battery_voltage_volts(io),
             },
         }
     }
+}
+
+fn battery_voltage_volts(io: &IORegistry) -> f32 {
+    io.apple_raw_battery_voltage.unwrap_or(io.voltage) as f32 / 1000.
 }
 
 pub fn get_mac_ioreg_dict() -> anyhow::Result<CFDictionary> {
@@ -229,11 +264,20 @@ pub fn get_mac_ioreg_dict() -> anyhow::Result<CFDictionary> {
     let matching_dict = unsafe { IOServiceMatching(name.as_ptr()) };
 
     let result = unsafe { IOServiceGetMatchingService(master_port, matching_dict) };
+    if result == 0 {
+        bail!("could not find AppleSmartBattery service");
+    }
 
     let mut properties: CFMutableDictionaryRef = unsafe { mem::zeroed() };
-    if unsafe { IORegistryEntryCreateCFProperties(result, &mut properties, kCFAllocatorDefault, 0) }
-        != kIOReturnSuccess
-    {
+    let status = unsafe {
+        IORegistryEntryCreateCFProperties(result, &mut properties, kCFAllocatorDefault, 0)
+    };
+
+    unsafe {
+        IOObjectRelease(result);
+    }
+
+    if status != kIOReturnSuccess {
         bail!("could not get properties");
     }
 

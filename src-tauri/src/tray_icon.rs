@@ -1,3 +1,5 @@
+#![allow(deprecated)]
+
 use std::process;
 
 use tauri::{

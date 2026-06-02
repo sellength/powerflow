@@ -83,6 +83,8 @@ with_repr! {
         pub current_capacity: i32,
         pub cycle_count: i32,
         pub design_capacity: i32,
+        #[serde(default)]
+        pub external_connected: bool,
         pub fully_charged: bool,
         pub instant_amperage: i32,
         pub is_charging: bool,

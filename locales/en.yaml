@@ -36,6 +36,66 @@ flow:
   battery_out: Battery Out
   power_loss: Power Loss
   adapter_power: Adapter Power
+  battery_total_out: Battery Total Output
+  adapter_in: Adapter Input
+  adapter_in_desc: Power entering Mac
+  estimated_runtime: Estimated Runtime
+  primary_consumer: Primary Consumer
+  screen_desc: Display power
+  soc_desc: SoC estimate
+  system_desc: Battery - Screen - SoC
+  system: System
+  system_use: Total system use
+  maximum_capacity: Maximum Capacity
+  battery_condition: Battery Condition
+  cycle_count: Cycle Count
+  temperature: Temperature
+  health_footer_desc: Maximum Capacity and Battery Condition match macOS system power diagnostics.
+  top_energy_consumers: Top Energy Consumers
+  estimated: estimated
+  level_high: High
+  level_medium: Medium
+  level_low: Low
+  history: History
+  add_overlay: Add Overlay
+  no_data_selected: No Data Selected
+  active_count: "{count} Active"
+  condition_normal: Normal
+  condition_service: Service Recommended
+  mode_battery: Battery Mode
+  mode_charging: Charging
+  mode_charged: Charged
+  calculating: Calculating
+  idle: Idle
+  estimated_to_full: estimated to full
+  battery_idle: battery idle
+  estimated_left: estimated left
+  waiting_discharge_data: Waiting for discharge data
+  waiting_discharge_session: Waiting for discharge session
+  since_unplugged: Since unplugged
+  last_session: Last session
+  charging_now: Charging now
+  last_charge: Last charge
+  running_on_adapter: Running on adapter power
+  remaining: remaining
+  battery_charging: Battery Charging
+  system_use_label: System Use
+  unable_read_process_energy: Unable to read process energy data
+  energy_impact_desc: Energy Impact is an estimated relative score, not watts.
+  reading_processes: Reading processes...
+  energy_data_unavailable: Energy data unavailable
+  energy_data_unavailable_desc: Powerflow will show top applications and background processes here when process energy data is available.
+  energy_status: Energy Status
+  local_power_summary: Local Mac power summary
+  screen: Screen
+  soc: SoC
+  screen_unavailable: Screen power unavailable
+  soc_unavailable: SoC estimate unavailable
+  system_unavailable: Needs total, screen, and SoC
+  current_discharge: Current Discharge
+  current_charge: Current Charge
+  last_discharge: Last Discharge
+  battery_level: Battery Level
 
 settings:
   appearance: Appearance

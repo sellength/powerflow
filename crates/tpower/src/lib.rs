@@ -1,5 +1,9 @@
 pub mod de;
 pub mod ffi;
+pub mod health;
 pub mod macros;
+pub mod model;
+pub mod power;
+pub mod power_source;
 pub mod provider;
 pub mod util;

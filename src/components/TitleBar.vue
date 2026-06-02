@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { commands } from '@/bindings'
 import { LaptopIcon, MobileIcon } from '@radix-icons/vue'
-import { ChevronLeft, History, SettingsIcon } from 'lucide-vue-next'
+import { ChevronLeft, SettingsIcon } from 'lucide-vue-next'
 
 const tab = useTab()
 const data = usePowerData()
@@ -61,18 +61,6 @@ const {
       </div>
     </div>
     <div class="flex gap-2">
-      <div
-        class="rounded-md p-2 hover:bg-muted transition-colors cursor-pointer"
-        @click="$route.path === '/history' ? $router.back() : $router.push('/history')"
-      >
-        <CommonTooltip content="History" as-child>
-          <History
-            :stroke-width="1.8"
-            class="text-muted-foreground size-5 transition-transform duration-300"
-            :class="{ 'text-secondary-foreground rotate-[-360deg]': $route.path === '/history' }"
-          />
-        </CommonTooltip>
-      </div>
       <div
         class="rounded-md p-2 hover:bg-muted transition-colors cursor-pointer"
         @click="commands.openSettings()"

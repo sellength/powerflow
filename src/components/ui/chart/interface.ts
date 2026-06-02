@@ -61,4 +61,8 @@ export interface BaseChartProps<T extends Record<string, any>> {
    * @default true
    */
   showGridLine?: boolean
+  /**
+   * Animation duration in milliseconds.
+   */
+  duration?: number
 }
